@@ -48,7 +48,7 @@ const RegisterForm = () => {
         email: form.email.trim(),
         contrasena: form.contrasena,
       });
-      navigate('/mi-cuenta');
+      navigate('/login');
     } catch (err) {
       setErrorServidor(err.message);
       setEnviando(false);

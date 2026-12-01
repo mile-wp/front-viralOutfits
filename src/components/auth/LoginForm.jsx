@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FormField from '../ui/FormField';
@@ -23,17 +24,36 @@ const LoginForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     const nuevosErrores = limpiarErrores({
       email: validarEmail(form.email),
       contrasena: requerido(form.contrasena, 'Ingresá tu contraseña'),
     });
+
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length > 0) return;
 
     setEnviando(true);
+
     try {
-      await login({ email: form.email.trim(), contrasena: form.contrasena });
+      const respuesta = await login({
+        email: form.email.trim(),
+        contrasena: form.contrasena,
+      });
+
+      // Guardamos el token según la opción "Recordarme".
+      const almacenamiento = form.recordarme
+        ? localStorage
+        : sessionStorage;
+
+      // Evitamos conservar un token anterior en el otro almacenamiento.
+      localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
+
+      almacenamiento.setItem('token', respuesta.token);
+
       navigate('/mi-cuenta');
+
     } catch (err) {
       setAviso({ tipo: 'error', texto: err.message });
       setEnviando(false);
@@ -53,6 +73,7 @@ const LoginForm = () => {
         onChange={handleChange}
         error={errores.email}
       />
+
       <FormField
         label="Contraseña"
         name="contrasena"
@@ -66,20 +87,35 @@ const LoginForm = () => {
       />
 
       <div className="auth-form__row">
-        <Checkbox name="recordarme" checked={form.recordarme} onChange={handleChange}>
+        <Checkbox
+          name="recordarme"
+          checked={form.recordarme}
+          onChange={handleChange}
+        >
           Recordarme
         </Checkbox>
+
         <button
           type="button"
           className="link"
-          onClick={() => setAviso({ tipo: 'info', texto: 'Te vamos a mandar un link para recuperarla al email que ingreses.' })}
+          onClick={() =>
+            setAviso({
+              tipo: 'info',
+              texto: 'Te vamos a mandar un link para recuperarla al email que ingreses.',
+            })
+          }
         >
           ¿Olvidaste tu contraseña?
         </button>
       </div>
 
       {aviso && (
-        <p className={`auth-form__notice ${aviso.tipo === 'error' ? 'auth-form__notice--error' : ''}`} role="status">
+        <p
+          className={`auth-form__notice ${
+            aviso.tipo === 'error' ? 'auth-form__notice--error' : ''
+          }`}
+          role="status"
+        >
           {aviso.texto}
         </p>
       )}
@@ -94,6 +130,7 @@ const LoginForm = () => {
           Creá tu cuenta <IconArrowUpRight size={12} />
         </Link>
       </p>
+
       <p className="auth-form__secure">
         <IconLock size={12} /> Tus datos viajan encriptados.
       </p>

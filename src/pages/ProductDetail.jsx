@@ -17,7 +17,7 @@ import ShippingEstimator from '../components/product/ShippingEstimator';
 import ProductGrid from '../components/product/ProductGrid';
 import ServicesBar from '../components/home/ServicesBar';
 import { useRequest } from '../hooks/useRequest';
-import { agregarItem } from '../features/cart/cartSlice';
+import { addToCart  } from '../features/cart/cartSlice';
 import { getProductoById, getProductos } from '../services/productService';
 import { formatPrice } from '../utils/format';
 import { ENVIO_GRATIS_DESDE } from '../utils/checkout';
@@ -69,24 +69,34 @@ const DetalleProducto = ({ producto, relacionados }) => {
     setAgregado(false);
   };
 
-  const handleAgregar = () => {
-    dispatch(
-      agregarItem({
-        item: {
-          varianteProductoId: variante.id,
-          productoId: producto.id,
-          nombreProducto: producto.nombre,
-          talle,
-          color,
-          precioUnitario: producto.precio,
-          imagen: getImagenes(producto)[0],
-          stock,
-        },
-        cantidad,
-      })
-    );
-    setAgregado(true);
+ 
+  const handleAgregar = async () => {
+    if (!variante || sinStock) return;
+
+    try {
+      await dispatch(
+        addToCart({
+          item: {
+            varianteProductoId: variante.id,
+            productoId: producto.id,
+            nombreProducto: producto.nombre,
+            talle,
+            color,
+            precioUnitario: producto.precio,
+            imagen: getImagenes(producto)[0],
+            stock,
+          },
+          cantidad,
+        })
+      ).unwrap();
+
+      setAgregado(true);
+    } catch (error) {
+      console.error('Error al agregar al carrito:', error);
+      setAgregado(false);
+    }
   };
+
 
   const tabs = [
     {

@@ -52,6 +52,18 @@ const Account = () => {
     return <p className="container account-page__status">Cargando tu cuenta…</p>;
   }
 
+  if (!usuario) {
+    return (
+      <div className="container account-page__status">
+        <h2>Necesitás iniciar sesión</h2>
+        <p>Para acceder a tu cuenta, primero tenés que iniciar sesión.</p>
+        <Button to="/login" arrow>
+          Ir al login
+        </Button>
+      </div>
+    );
+  }
+
   const lista = [...(pedidos ?? [])].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   const visibles = lista.filter((p) => pasaFiltro(p, filtro));
   const enCamino = lista.filter((p) => estaEnCurso(p.estadoPedido)).length;
