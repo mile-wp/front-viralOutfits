@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { selectEstaLogueado } from '../features/auth/authSlice';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
 import SectionHeader from '../components/ui/SectionHeader';
 import EmptyState from '../components/ui/EmptyState';
@@ -43,14 +44,20 @@ const Account = () => {
   const dispatch = useDispatch();
   const [seccion, setSeccion] = useState('pedidos');
   const [filtro, setFiltro] = useState('todos');
+  const estaLogueado = useSelector(selectEstaLogueado);
 
   const { data: usuario, cargando: cargandoUsuario } = useRequest(getUsuarioActual);
   const { data: pedidos, cargando: cargandoPedidos } = useRequest(getMisPedidos);
   const { data: productos } = useRequest(getProductos);
 
+  // Sin sesión (o con el token vencido) no hay usuario que mostrar: se manda al login
+  if (!estaLogueado) return <Navigate to="/login" replace state={{ desde: '/mi-cuenta' }} />;
+
   if (cargandoUsuario || cargandoPedidos) {
     return <p className="container account-page__status">Cargando tu cuenta…</p>;
   }
+
+  if (!usuario) return <Navigate to="/login" replace state={{ desde: '/mi-cuenta' }} />;
 
   const lista = [...(pedidos ?? [])].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   const visibles = lista.filter((p) => pasaFiltro(p, filtro));

@@ -112,6 +112,18 @@
   font-weight: 800;
 }
 
+.navbar__user {
+  display: flex;
+  gap: 6px;
+  width: auto;
+}
+
+.navbar__user-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .navbar__burger,
 .navbar__search-mobile {
   display: none;
@@ -143,7 +155,8 @@
   }
 
   .navbar__search-desktop,
-  .navbar__lang {
+  .navbar__lang,
+  .navbar__user-name {
     display: none;
   }
 

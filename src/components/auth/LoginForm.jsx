@@ -1,15 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import FormField from '../ui/FormField';
 import Checkbox from '../ui/Checkbox';
 import Button from '../ui/Button';
 import { IconArrowUpRight, IconLock } from '../ui/Icons';
 import { login } from '../../services/usuarioService';
+import { iniciarSesion } from '../../features/auth/authSlice';
 import { limpiarErrores, requerido, validarEmail } from '../../utils/validation';
 
 // Campos según LoginRequestDTO { email, contrasena }
 const LoginForm = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  // Si llegó acá desde otra pantalla (ej. el carrito), vuelve ahí después de iniciar sesión
+  const destino = useLocation().state?.desde ?? '/mi-cuenta';
   const [form, setForm] = useState({ email: '', contrasena: '', recordarme: true });
   const [errores, setErrores] = useState({});
   const [aviso, setAviso] = useState(null);
@@ -32,8 +37,9 @@ const LoginForm = () => {
 
     setEnviando(true);
     try {
-      await login({ email: form.email.trim(), contrasena: form.contrasena });
-      navigate('/mi-cuenta');
+      const sesion = await login({ email: form.email.trim(), contrasena: form.contrasena });
+      dispatch(iniciarSesion(sesion));
+      navigate(destino, { replace: true });
     } catch (err) {
       setAviso({ tipo: 'error', texto: err.message });
       setEnviando(false);

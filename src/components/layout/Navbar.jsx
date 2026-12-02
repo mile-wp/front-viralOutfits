@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectCartQuantity } from '../../features/cart/cartSlice';
+import { selectUsuario } from '../../features/auth/authSlice';
 import SearchBar from './SearchBar';
 import { IconBag, IconClose, IconMenu, IconUser } from '../ui/Icons';
 import './Navbar.css';
@@ -17,6 +18,7 @@ const LINKS = [
 
 const Navbar = () => {
   const cantidadTotal = useSelector(selectCartQuantity);
+  const usuario = useSelector(selectUsuario);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const cerrarMenu = () => setMenuAbierto(false);
 
@@ -60,9 +62,16 @@ const Navbar = () => {
           <div className="navbar__search-desktop">
             <SearchBar />
           </div>
-          <Link to="/mi-cuenta" className="navbar__icon" aria-label="Mi cuenta" onClick={cerrarMenu}>
-            <IconUser />
-          </Link>
+          {usuario ? (
+            <Link to="/mi-cuenta" className="navbar__icon navbar__user" aria-label="Mi cuenta" onClick={cerrarMenu}>
+              <IconUser />
+              <span className="navbar__user-name">Hola, {usuario.nombre}</span>
+            </Link>
+          ) : (
+            <Link to="/login" className="navbar__icon" aria-label="Iniciar sesión" onClick={cerrarMenu}>
+              <IconUser />
+            </Link>
+          )}
           <Link to="/carrito" className="navbar__icon" aria-label={`Carrito, ${cantidadTotal} productos`} onClick={cerrarMenu}>
             <IconBag />
             {cantidadTotal > 0 && <span className="navbar__count">{cantidadTotal}</span>}

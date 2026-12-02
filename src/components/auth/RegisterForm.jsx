@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import FormField from '../ui/FormField';
 import Checkbox from '../ui/Checkbox';
 import Button from '../ui/Button';
 import { IconArrowUpRight } from '../ui/Icons';
 import { registrar } from '../../services/usuarioService';
+import { iniciarSesion } from '../../features/auth/authSlice';
 import { limpiarErrores, MIN_CONTRASENA, validarEmail, validarTexto } from '../../utils/validation';
 
 // Campos según UsuarioRequestDTO { nombre, apellido, email, contrasena } (+ confirmación y términos solo del front)
@@ -23,6 +25,8 @@ const validar = (form) =>
 
 const RegisterForm = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const destino = useLocation().state?.desde ?? '/mi-cuenta';
   const [form, setForm] = useState(VACIO);
   const [errores, setErrores] = useState({});
   const [errorServidor, setErrorServidor] = useState(null);
@@ -42,13 +46,14 @@ const RegisterForm = () => {
 
     setEnviando(true);
     try {
-      await registrar({
+      const sesion = await registrar({
         nombre: form.nombre.trim(),
         apellido: form.apellido.trim(),
         email: form.email.trim(),
         contrasena: form.contrasena,
       });
-      navigate('/mi-cuenta');
+      dispatch(iniciarSesion(sesion));
+      navigate(destino, { replace: true });
     } catch (err) {
       setErrorServidor(err.message);
       setEnviando(false);

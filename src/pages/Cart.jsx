@@ -13,6 +13,7 @@ import ShippingForm from '../components/cart/ShippingForm';
 import PaymentForm from '../components/cart/PaymentForm';
 import OrderSummary from '../components/cart/OrderSummary';
 import {actualizarCantidad, quitarItem, selectCartItems, selectCartQuantity, selectCartSubtotal, vaciarCarrito,} from '../features/cart/cartSlice';
+import { selectEstaLogueado, selectUsuario } from '../features/auth/authSlice';
 import { crearPedido } from '../services/pedidoService';
 import { armarDireccionEnvio, calcularTotales, COSTO_ENVIO, METODOS_PAGO } from '../utils/checkout';
 import { limpiarErrores, requerido, validarEmail, validarTexto } from '../utils/validation';
@@ -67,7 +68,16 @@ const Cart = () => {
   const items = useSelector(selectCartItems);
   const cantidadTotal = useSelector(selectCartQuantity);
   const subtotal = useSelector(selectCartSubtotal);
-  const [form, setForm] = useState(FORM_INICIAL);
+  const estaLogueado = useSelector(selectEstaLogueado);
+  const usuario = useSelector(selectUsuario);
+  // Si hay sesión, los datos de contacto arrancan con los del usuario logueado
+  const [form, setForm] = useState(() => ({
+    ...FORM_INICIAL,
+    email: usuario?.email ?? '',
+    nombre: usuario?.nombre ?? '',
+    apellido: usuario?.apellido ?? '',
+    telefono: usuario?.telefono ?? '',
+  }));
   const [errores, setErrores] = useState({});
   const [cupon, setCupon] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -91,14 +101,23 @@ const Cart = () => {
       return;
     }
 
+    // El back solo acepta pedidos de un usuario logueado: se lo manda al login y vuelve acá
+    if (!estaLogueado) {
+      navigate('/login', { state: { desde: '/carrito' } });
+      return;
+    }
+
     setErrorEnvio(null);
     setEnviando(true);
     try {
       // Lo que viaja al back: PedidoRequestDTO { metodoPago, direccionEnvio }
-      const pedido = await crearPedido({
-        metodoPago: METODOS_PAGO[form.metodoPago],
-        direccionEnvio: armarDireccionEnvio(form),
-      });
+      const pedido = await crearPedido(
+        {
+          metodoPago: METODOS_PAGO[form.metodoPago],
+          direccionEnvio: armarDireccionEnvio(form),
+        },
+        items
+      );
       dispatch(vaciarCarrito());
       navigate('/mi-cuenta', { state: { pedidoCreado: pedido.id } });
     } catch (err) {
@@ -141,6 +160,19 @@ const Cart = () => {
 
       <div className="cart__layout">
         <form id={FORM_ID} className="cart__steps" onSubmit={handleSubmit} noValidate>
+          {!estaLogueado && (
+            <p className="cart__login-notice" role="status">
+              Para finalizar la compra necesitás{' '}
+              <Link to="/login" state={{ desde: '/carrito' }} className="link">
+                iniciar sesión
+              </Link>{' '}
+              o{' '}
+              <Link to="/registro" state={{ desde: '/carrito' }} className="link">
+                crear una cuenta
+              </Link>
+              . Tu bolsa se guarda.
+            </p>
+          )}
           <CheckoutSection
             numero={1}
             titulo={`Tu bolsa (${cantidadTotal} ${cantidadTotal === 1 ? 'producto' : 'productos'})`}

@@ -1,12 +1,24 @@
 // Cliente HTTP único para hablar con el back (Spring Boot en :8080).
-// Mientras se arman las pantallas, los datos salen de los JSON de /public/data,
-// que respetan exactamente los DTOs del back. Se piden con el mismo fetch que la API real.
-// Para pegarle al back: crear `.env.local` con VITE_USE_MOCK=false
+// Por defecto el front usa el back real, así login y registro impactan en la base.
+// Para trabajar sin back (datos de los JSON de /public/data, que respetan los DTOs):
+// crear `.env.local` con VITE_USE_MOCK=true (ver .env.example)
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
-export async function apiFetch(path, { method = 'GET', body, token, base = API_URL } = {}) {
+// JWT de la sesión actual. La fuente de verdad es authSlice: el store lo copia acá
+// cada vez que cambia (así este archivo no importa el store y no hay importación circular).
+let tokenSesion = null;
+let alRecibir401 = () => {};
+export const setToken = (token) => {
+  tokenSesion = token;
+};
+export const getToken = () => tokenSesion;
+export const onNoAutorizado = (callback) => {
+  alRecibir401 = callback;
+};
+
+export async function apiFetch(path, { method = 'GET', body, token = tokenSesion, base = API_URL } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -17,6 +29,7 @@ export async function apiFetch(path, { method = 'GET', body, token, base = API_U
   });
 
   if (!res.ok) {
+    if (res.status === 401 && token) alRecibir401();
     // El back responde con ApiError { timestamp, status, error, message, path, detalles }
     const error = await res.json().catch(() => ({}));
     const detalle = error.detalles?.length ? `: ${error.detalles.join(', ')}` : '';
