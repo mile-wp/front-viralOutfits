@@ -22,43 +22,38 @@ const LoginForm = () => {
     setErrores((err) => ({ ...err, [name]: null }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    const nuevosErrores = limpiarErrores({
-      email: validarEmail(form.email),
-      contrasena: requerido(form.contrasena, 'Ingresá tu contraseña'),
+  const nuevosErrores = limpiarErrores({
+    email: validarEmail(form.email),
+    contrasena: requerido(form.contrasena, 'Ingresá tu contraseña'),
+  });
+
+  setErrores(nuevosErrores);
+  if (Object.keys(nuevosErrores).length > 0) return;
+
+  setEnviando(true);
+  setAviso(null);
+
+  try {
+    await login({
+      email: form.email.trim(),
+      contrasena: form.contrasena,
     });
 
-    setErrores(nuevosErrores);
-    if (Object.keys(nuevosErrores).length > 0) return;
+    // El navegador recibe y almacena la cookie HttpOnly.
+    // No necesitamos guardar el JWT en JavaScript.
 
-    setEnviando(true);
+    navigate('/mi-cuenta');
 
-    try {
-      const respuesta = await login({
-        email: form.email.trim(),
-        contrasena: form.contrasena,
-      });
-
-      // Guardamos el token según la opción "Recordarme".
-      const almacenamiento = form.recordarme
-        ? localStorage
-        : sessionStorage;
-
-      // Evitamos conservar un token anterior en el otro almacenamiento.
-      localStorage.removeItem('token');
-      sessionStorage.removeItem('token');
-
-      almacenamiento.setItem('token', respuesta.token);
-
-      navigate('/mi-cuenta');
-
-    } catch (err) {
-      setAviso({ tipo: 'error', texto: err.message });
-      setEnviando(false);
-    }
-  };
+  } catch (err) {
+    setAviso({ tipo: 'error', texto: err.message });
+  } finally {
+    setEnviando(false);
+  }
+};
 
   return (
     <form className="auth-form" onSubmit={handleSubmit} noValidate>

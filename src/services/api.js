@@ -1,31 +1,21 @@
 
-// Cliente HTTP único para hablar con el back (Spring Boot en :8080).
+// Cliente HTTP único para hablar con el backend (Spring Boot en :8080).
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
-// Obtiene el token guardado durante el login.
-const obtenerToken = () =>
-  localStorage.getItem('token') || sessionStorage.getItem('token');
-
 export async function apiFetch(
   path,
-  { method = 'GET', body, token, base = API_URL } = {}
+  { method = 'GET', body, base = API_URL } = {}
 ) {
   const headers = {
     'Content-Type': 'application/json',
   };
 
-  // Si no se recibe un token explícito, buscamos el guardado.
-  const jwt = token || obtenerToken();
-
-  if (jwt) {
-    headers.Authorization = `Bearer ${jwt}`;
-  }
-
   const res = await fetch(`${base}${path}`, {
     method,
     headers,
+    credentials: 'include',
     body: body ? JSON.stringify(body) : undefined,
   });
 
