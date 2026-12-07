@@ -11,17 +11,10 @@ import ActiveFilters from '../components/catalog/ActiveFilters';
 import SortSelect from '../components/catalog/SortSelect';
 import ProductGrid from '../components/product/ProductGrid';
 import { useRequest } from '../hooks/useRequest';
-import { getProductos } from '../services/productService';
+import { getProductos, getProductosLista } from '../services/productService';
 import { getCategorias } from '../services/categoriaService';
 import { formatPrice } from '../utils/format';
-import {
-  coincideBusqueda,
-  compararTalles,
-  getCategoriaNombre,
-  getColorHex,
-  getNuevosIds,
-  getStockTotal,
-} from '../utils/product';
+import { compararTalles, getCategoriaNombre, getColorHex, getNuevosIds } from '../utils/product';
 import './ProductList.css';
 
 const POR_PAGINA = 9;
@@ -39,26 +32,15 @@ const leerFiltros = (sp) => ({
   page: Math.max(Number(sp.get('page')) || 1, 1),
 });
 
-const filtrarProductos = (productos, f) =>
-  productos.filter((p) => {
-    const variantes = p.variantes ?? [];
-    if (!coincideBusqueda(p, f.q)) return false;
-    if (f.categoria.length && !f.categoria.includes(getCategoriaNombre(p))) return false;
-    if (f.talle.length && !variantes.some((v) => f.talle.includes(v.talle))) return false;
-    if (f.color.length && !variantes.some((v) => f.color.includes(v.color))) return false;
-    if (f.min && p.precio < Number(f.min)) return false;
-    if (f.max && p.precio > Number(f.max)) return false;
-    if (f.stock && getStockTotal(p) === 0) return false;
-    return true;
-  });
-
-const ORDENES = {
-  nuevos: (a, b) => b.id - a.id,
-  'precio-asc': (a, b) => a.precio - b.precio,
-  'precio-desc': (a, b) => b.precio - a.precio,
+// Traduce el valor del select de orden al parámetro sort del back
+const ORDEN_A_SORT = {
+  relevancia: 'nombre,asc', // el back no tiene "relevancia"
+  nuevos: 'id,desc',
+  'precio-asc': 'precio,asc',
+  'precio-desc': 'precio,desc',
 };
 
-// Las categorías salen de GET /api/categorias; la cantidad se cuenta sobre los productos
+// Las opciones del sidebar salen del catálogo completo (menos de 50 productos)
 const armarOpciones = (productos, categorias) => {
   const talles = new Set();
   const colores = new Set();
@@ -90,17 +72,39 @@ const tituloPagina = (f) => {
 const ProductList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
-  const { data: productos, error: errorProductos, cargando: cargandoProductos } = useRequest(getProductos);
-  const { data: categorias, error: errorCategorias, cargando: cargandoCategorias } = useRequest(getCategorias);
-  const cargando = cargandoProductos || cargandoCategorias;
-  const error = errorProductos || errorCategorias;
   const filtros = leerFiltros(searchParams);
 
+  // La URL es la fuente de verdad: de ahí se arma el pedido paginado al back.
+  // useMemo evita un bucle de requests (useRequest compara el argumento con !==).
+  const query = useMemo(() => {
+    const f = leerFiltros(searchParams);
+    return {
+      page: f.page - 1, // la URL empieza en 1, el back en 0
+      size: POR_PAGINA,
+      sort: ORDEN_A_SORT[f.orden] ?? 'nombre,asc',
+      filtros: {
+        nombre: f.q,
+        categoria: f.categoria,
+        talle: f.talle,
+        color: f.color,
+        precioMin: f.min,
+        precioMax: f.max,
+        enStock: f.stock ? 'true' : '',
+      },
+    };
+  }, [searchParams]);
+
+  const { data: respuesta, error: errorProductos, cargando: cargandoPagina } = useRequest(getProductos, query);
+  const { data: todos, error: errorTodos, cargando: cargandoTodos } = useRequest(getProductosLista);
+  const { data: categorias, error: errorCategorias, cargando: cargandoCategorias } = useRequest(getCategorias);
+  const cargandoInicial = cargandoTodos || cargandoCategorias;
+  const error = errorProductos || errorTodos || errorCategorias;
+
   const opciones = useMemo(
-    () => (productos && categorias ? armarOpciones(productos, categorias) : null),
-    [productos, categorias]
+    () => (todos && categorias ? armarOpciones(todos, categorias) : null),
+    [todos, categorias]
   );
-  const nuevosIds = useMemo(() => (productos ? getNuevosIds(productos) : new Set()), [productos]);
+  const nuevosIds = useMemo(() => (todos ? getNuevosIds(todos) : new Set()), [todos]);
 
   // Cualquier cambio de filtro vuelve a la página 1
   const actualizar = (cambiar, { mantenerPagina = false } = {}) => {
@@ -123,9 +127,10 @@ const ProductList = () => {
     else actualizar((next) => next.delete(clave));
   };
 
-  const limpiar = () => actualizar((next) => ['categoria', 'talle', 'color', 'min', 'max', 'stock', 'q'].forEach((k) => next.delete(k)));
+  const limpiar = () =>
+    actualizar((next) => ['categoria', 'talle', 'color', 'min', 'max', 'stock', 'q'].forEach((k) => next.delete(k)));
 
-  if (cargando) {
+  if (cargandoInicial) {
     return <p className="container catalog__status">Cargando catálogo…</p>;
   }
 
@@ -141,12 +146,12 @@ const ProductList = () => {
     );
   }
 
-  const resultado = filtrarProductos(productos, filtros);
-  if (ORDENES[filtros.orden]) resultado.sort(ORDENES[filtros.orden]);
-  const totalPaginas = Math.max(Math.ceil(resultado.length / POR_PAGINA), 1);
-  const pagina = Math.min(filtros.page, totalPaginas);
+  // El back ya devuelve la página filtrada, ordenada y recortada
+  const visibles = respuesta?.content ?? [];
+  const total = respuesta?.totalElements ?? 0;
+  const totalPaginas = Math.max(respuesta?.totalPages ?? 1, 1);
+  const pagina = filtros.page;
   const desde = (pagina - 1) * POR_PAGINA;
-  const visibles = resultado.slice(desde, desde + POR_PAGINA);
 
   const chips = [
     filtros.q && { key: 'q', value: filtros.q, label: `“${filtros.q}”` },
@@ -170,7 +175,7 @@ const ProductList = () => {
           size="lg"
           eyebrow="Encontrá tu próximo uniforme"
           title={titulo}
-          subtitle={`${resultado.length} ${resultado.length === 1 ? 'producto' : 'productos'}`}
+          subtitle={`${total} ${total === 1 ? 'producto' : 'productos'}`}
         />
         <div className="catalog__header-actions">
           <Button
@@ -209,14 +214,16 @@ const ProductList = () => {
         <section className="catalog__results">
           <div className="catalog__toolbar">
             <ActiveFilters chips={chips} onRemove={quitar} onClear={limpiar} />
-            {resultado.length > 0 && (
+            {total > 0 && !cargandoPagina && (
               <p className="catalog__count">
-                Mostrando {desde + 1}–{desde + visibles.length} de {resultado.length}
+                Mostrando {desde + 1}–{desde + visibles.length} de {total}
               </p>
             )}
           </div>
 
-          {visibles.length > 0 ? (
+          {cargandoPagina ? (
+            <p className="catalog__status">Cargando…</p>
+          ) : visibles.length > 0 ? (
             <>
               <ProductGrid productos={visibles} columnas={3} nuevosIds={nuevosIds} />
               <Pagination

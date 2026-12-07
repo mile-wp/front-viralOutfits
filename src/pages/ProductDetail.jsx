@@ -18,7 +18,7 @@ import ProductGrid from '../components/product/ProductGrid';
 import ServicesBar from '../components/home/ServicesBar';
 import { useRequest } from '../hooks/useRequest';
 import { addToCart  } from '../features/cart/cartSlice';
-import { getProductoById, getProductos } from '../services/productService';
+import { getProductoById, getProductosLista } from '../services/productService';
 import { formatPrice } from '../utils/format';
 import { ENVIO_GRATIS_DESDE } from '../utils/checkout';
 import {
@@ -231,7 +231,7 @@ const DetalleProducto = ({ producto, relacionados }) => {
 const ProductDetail = () => {
   const { id } = useParams();
   const { data: producto, error, cargando } = useRequest(getProductoById, id);
-  const { data: productos } = useRequest(getProductos);
+  const { data: productos } = useRequest(getProductosLista); // para mostrar productos relacionados en el detalle
 
   if (cargando) {
     return <p className="container detail__status">Cargando detalles de la prenda…</p>;
