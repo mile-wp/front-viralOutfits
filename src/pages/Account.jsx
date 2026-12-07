@@ -15,7 +15,7 @@ import { useRequest } from '../hooks/useRequest';
 import { agregarItem } from '../features/cart/cartSlice';
 import { getUsuarioActual } from '../services/usuarioService';
 import { getMisPedidos } from '../services/pedidoService';
-import { getProductos } from '../services/productService';
+import { getProductosLista } from '../services/productService';
 import { formatOrderId, formatPrice } from '../utils/format';
 import { estaEnCurso } from '../utils/pedido';
 import { findProductoPorVariante, getImagenPrincipal } from '../utils/product';
@@ -46,7 +46,7 @@ const Account = () => {
 
   const { data: usuario, cargando: cargandoUsuario } = useRequest(getUsuarioActual);
   const { data: pedidos, cargando: cargandoPedidos } = useRequest(getMisPedidos);
-  const { data: productos } = useRequest(getProductos);
+  const { data: productos } = useRequest(getProductosLista);
 
   if (cargandoUsuario || cargandoPedidos) {
     return <p className="container account-page__status">Cargando tu cuenta…</p>;

@@ -8,7 +8,7 @@ import SectionHeader from '../components/ui/SectionHeader';
 import ProductGrid from '../components/product/ProductGrid';
 import { IconArrowUpRight } from '../components/ui/Icons';
 import { useRequest } from '../hooks/useRequest';
-import { getProductos } from '../services/productService';
+import { getProductosNuevos } from '../services/productService';
 import { getNuevosIds } from '../utils/product';
 import './Home.css';
 
@@ -28,9 +28,9 @@ const CATEGORIAS_DESTACADAS = [
 ];
 
 const Home = () => {
-  const { data: productos, cargando } = useRequest(getProductos);
+  const { data: productos, cargando } = useRequest(getProductosNuevos);
   const nuevosIds = productos ? getNuevosIds(productos) : new Set();
-  const nuevos = productos ? productos.filter((p) => nuevosIds.has(p.id)).sort((a, b) => b.id - a.id) : [];
+  const nuevos = productos ? productos.filter((p) => nuevosIds.has(p.id)) : [];
 
   return (
     <>
