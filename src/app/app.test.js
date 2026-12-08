@@ -7,7 +7,7 @@ describe('Validaciones básicas de la aplicación', () => {
       { precio: 8500, cantidad: 1 },
     ];
     const total = items.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
-    expect(total).toBe(38500);
+    expect(total).toBe(99999);
   });
 
   it('valida que un email tenga formato correcto', () => {
